@@ -11,6 +11,7 @@ use crate::improved::benchmark::{
     run_all_sc_memory_benchmark, bench_bigint_vanilla_vs_sb, bench_bigint_memory, bench_mul_bb_vs_arkworks, bench_barrett_variants,
 };
 use crate::naive::benchmark::bench_naive_vs_arkworks_vs_optimized;
+use std::fs;
 
 // NEW ! TO UNDERSTAND : the memory benchmark needs a way to measure how much heap memory
 // each protocol allocates. We install `peak_alloc::PeakAlloc` as the process-wide global
@@ -24,7 +25,9 @@ use peak_alloc::PeakAlloc;
 #[global_allocator]
 pub static PEAK_ALLOC: PeakAlloc = PeakAlloc;
 
-fn main() {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+
+    fs::create_dir_all("csv")?;
     // NEW ! TO UNDERSTAND : main() is now just a thin sequence of top-level benchmark calls,
     // all the actual logic lives in benchmark.rs
 
@@ -56,4 +59,5 @@ fn main() {
     // first working milestone, benchmarked separately since it exercises the naive
     // module's SparsePolynomial-based code path. See naive/benchmark.rs.
     bench_naive_vs_arkworks_vs_optimized();
+    Ok(())
 }
