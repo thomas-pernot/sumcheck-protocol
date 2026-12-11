@@ -1,7 +1,8 @@
-# DISCLAIMER
-## This repository is currently undergoing an important refactorisation process
-
 # sumcheck-protocol
+
+> [!WARNING]
+> ## This repository is currently undergoing a major refactoring process
+
 
 A Rust implementation and benchmarking study of the **sum-check protocol** for products of
 multilinear polynomials, built on [arkworks](https://github.com/arkworks-rs) over the
@@ -117,7 +118,6 @@ This is a research prototype. Known limitations:
   single-pass Barrett reduction for N+1 limbs (App. B.1, Procedure 6). The result stays
   in Montgomery form. Implementing this is the next planned step: it may explain why
   the small-big speedup was not observed with arkworks' `Fr`.
-- **In result, this entire repository is currently undergoing an important refactorisation**
 
 ## License
 
