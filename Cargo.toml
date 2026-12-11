@@ -5,7 +5,7 @@ edition = "2024"
 
 [dependencies]
 ark-ff = { version = "0.4.0", features = [ "asm" ] }
-ark-test-curves = { version = "0.4.0", features = ["bls12_381_scalar_field", "bls12_381_curve"] }
+ark-test-curves = { version = "0.4.0", features = ["bls12_381_scalar_field"] }
 ark-std = "0.4.0"
 ark-poly = "0.4.0"
 ark-linear-sumcheck = "0.4.0"
