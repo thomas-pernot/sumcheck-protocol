@@ -1,4 +1,4 @@
-use ark_ff::{Field, PrimeField,BigInteger256};
+use ark_ff::{BigInteger256, Field, PrimeField};
 use ark_test_curves::bls12_381::Fr;
 
 use crate::improved::arithmetic::extrapolate_dot_product;
@@ -99,7 +99,11 @@ pub fn precompute_kernel_cache(max_k: usize) -> Vec<Option<KernelData>> {
         let kernel_classical: Vec<Fr> = kernel[1..].to_vec();
         let kernel_classical_bigints: Vec<BigInteger256> =
             kernel_classical.iter().map(|c| c.into_bigint()).collect();
-        cache[k] = Some(KernelData { kernel_inf, kernel_classical, kernel_classical_bigints });
+        cache[k] = Some(KernelData {
+            kernel_inf,
+            kernel_classical,
+            kernel_classical_bigints,
+        });
     }
     cache
 }
@@ -186,14 +190,21 @@ pub fn multivariate_extrapolate(
 
                 // 2. Inlined, ultra-fast equivalent of univariate_extrapolate
                 let inf_term = working_row[0] * kernel_inf;
-                
+
                 for c in 0..num_extrap {
                     let mut next_val = inf_term;
                     let start_idx = 1 + c;
                     let end_idx = start_idx + k;
 
                     // Direct call on our memory pre-allocated buffer
-                    extrapolate_dot_product(&mut next_val, &working_row[start_idx..end_idx], kernel_classical_bigints, kernel_classical, local_fast, local_slow);
+                    extrapolate_dot_product(
+                        &mut next_val,
+                        &working_row[start_idx..end_idx],
+                        kernel_classical_bigints,
+                        kernel_classical,
+                        local_fast,
+                        local_slow,
+                    );
 
                     working_row[size_k + c] = next_val;
                 }
@@ -226,7 +237,14 @@ pub fn multivariate_extrapolate(
 /// * `local_fast` / `local_slow` - per-chunk local path counters, accumulated (not atomically)
 ///   across this whole call tree; the caller (one call per chunk) flushes them into the real
 ///   global atomics ONCE after this returns -- see the note in arithmetic.rs.
-pub fn multi_product_eval(polynomials: &[Vec<Fr>], d: usize, v: usize, kernel_cache: &[Option<KernelData>], local_fast: &mut u64, local_slow: &mut u64) -> Vec<Fr> {
+pub fn multi_product_eval(
+    polynomials: &[Vec<Fr>],
+    d: usize,
+    v: usize,
+    kernel_cache: &[Option<KernelData>],
+    local_fast: &mut u64,
+    local_slow: &mut u64,
+) -> Vec<Fr> {
     assert_eq!(
         polynomials.len(),
         d,
@@ -306,19 +324,49 @@ pub fn multi_product_eval(polynomials: &[Vec<Fr>], d: usize, v: usize, kernel_ca
     let m = d / 2;
 
     // Recursive calls for left and right sub-products
-    let q_l = multi_product_eval(&polynomials[0..m], m, v, kernel_cache, local_fast, local_slow);
-    let q_r = multi_product_eval(&polynomials[m..d], d - m, v, kernel_cache, local_fast, local_slow);
+    let q_l = multi_product_eval(
+        &polynomials[0..m],
+        m,
+        v,
+        kernel_cache,
+        local_fast,
+        local_slow,
+    );
+    let q_r = multi_product_eval(
+        &polynomials[m..d],
+        d - m,
+        v,
+        kernel_cache,
+        local_fast,
+        local_slow,
+    );
 
     // 3. Extrapolate both halves to the target domain U_d^v
     // For q_l: currently on U_m^v, needs to reach U_d^v.
     // Number of classical points to add = d - m
     let num_extrap_l = d - m;
-    let q_l_prime = multivariate_extrapolate(&q_l, m, num_extrap_l, v, kernel_cache, local_fast, local_slow);
+    let q_l_prime = multivariate_extrapolate(
+        &q_l,
+        m,
+        num_extrap_l,
+        v,
+        kernel_cache,
+        local_fast,
+        local_slow,
+    );
 
     // For q_r: currently on U_{d-m}^v, needs to reach U_d^v.
     // Number of classical points to add = m
     let num_extrap_r = m;
-    let q_r_prime = multivariate_extrapolate(&q_r, d - m, num_extrap_r, v, kernel_cache, local_fast, local_slow);
+    let q_r_prime = multivariate_extrapolate(
+        &q_r,
+        d - m,
+        num_extrap_r,
+        v,
+        kernel_cache,
+        local_fast,
+        local_slow,
+    );
 
     // Sanity check: both extended cubes must have identical sizes
     assert_eq!(
@@ -362,7 +410,6 @@ pub fn fold_hypercube_chunk(chunk: &[Fr], challenges: &[Fr]) -> Fr {
     }
     working_buffer[0]
 }
-
 
 /// NEW ! TO UNDERSTAND : the Lagrange denominators `prod_{j!=i}(x_i - x_j)` for the fixed
 /// finite points {0, 1, ..., d-1} never depend on the round's challenge -- only the numerator

@@ -319,25 +319,43 @@ fn raw_barrett_reduce_truncated(x: &[u64; 8]) -> Limbs {
     // ligne i=1 : j=3,4
     {
         let mut carry: u128 = 0;
-        let p = (q1[1] as u128) * (BARRETT_MU[3] as u128) + (q2[4] as u128); q2[4] = p as u64; carry = p >> 64;
-        let p = (q1[1] as u128) * (BARRETT_MU[4] as u128) + (q2[5] as u128) + carry; q2[5] = p as u64; carry = p >> 64;
+        let p = (q1[1] as u128) * (BARRETT_MU[3] as u128) + (q2[4] as u128);
+        q2[4] = p as u64;
+        carry = p >> 64;
+        let p = (q1[1] as u128) * (BARRETT_MU[4] as u128) + (q2[5] as u128) + carry;
+        q2[5] = p as u64;
+        carry = p >> 64;
         q2[6] = q2[6].wrapping_add(carry as u64);
     }
     // ligne i=2 : j=2,3,4
     {
         let mut carry: u128 = 0;
-        let p = (q1[2] as u128) * (BARRETT_MU[2] as u128) + (q2[4] as u128); q2[4] = p as u64; carry = p >> 64;
-        let p = (q1[2] as u128) * (BARRETT_MU[3] as u128) + (q2[5] as u128) + carry; q2[5] = p as u64; carry = p >> 64;
-        let p = (q1[2] as u128) * (BARRETT_MU[4] as u128) + (q2[6] as u128) + carry; q2[6] = p as u64; carry = p >> 64;
+        let p = (q1[2] as u128) * (BARRETT_MU[2] as u128) + (q2[4] as u128);
+        q2[4] = p as u64;
+        carry = p >> 64;
+        let p = (q1[2] as u128) * (BARRETT_MU[3] as u128) + (q2[5] as u128) + carry;
+        q2[5] = p as u64;
+        carry = p >> 64;
+        let p = (q1[2] as u128) * (BARRETT_MU[4] as u128) + (q2[6] as u128) + carry;
+        q2[6] = p as u64;
+        carry = p >> 64;
         q2[7] = q2[7].wrapping_add(carry as u64);
     }
     // ligne i=3 : j=1,2,3,4
     {
         let mut carry: u128 = 0;
-        let p = (q1[3] as u128) * (BARRETT_MU[1] as u128) + (q2[4] as u128); q2[4] = p as u64; carry = p >> 64;
-        let p = (q1[3] as u128) * (BARRETT_MU[2] as u128) + (q2[5] as u128) + carry; q2[5] = p as u64; carry = p >> 64;
-        let p = (q1[3] as u128) * (BARRETT_MU[3] as u128) + (q2[6] as u128) + carry; q2[6] = p as u64; carry = p >> 64;
-        let p = (q1[3] as u128) * (BARRETT_MU[4] as u128) + (q2[7] as u128) + carry; q2[7] = p as u64; carry = p >> 64;
+        let p = (q1[3] as u128) * (BARRETT_MU[1] as u128) + (q2[4] as u128);
+        q2[4] = p as u64;
+        carry = p >> 64;
+        let p = (q1[3] as u128) * (BARRETT_MU[2] as u128) + (q2[5] as u128) + carry;
+        q2[5] = p as u64;
+        carry = p >> 64;
+        let p = (q1[3] as u128) * (BARRETT_MU[3] as u128) + (q2[6] as u128) + carry;
+        q2[6] = p as u64;
+        carry = p >> 64;
+        let p = (q1[3] as u128) * (BARRETT_MU[4] as u128) + (q2[7] as u128) + carry;
+        q2[7] = p as u64;
+        carry = p >> 64;
         q2[8] = q2[8].wrapping_add(carry as u64);
     }
     // ligne i=4 : j=0,1,2,3,4 (rien a sauter, ligne complete)
@@ -510,6 +528,7 @@ impl From<ArkFr> for StdFr2 {
 
 impl StdFr2 {
     pub fn to_ark(&self) -> ArkFr {
-        ArkFr::from_bigint(ark_ff::BigInteger256::new(self.0)).expect("value must be canonical (< modulus)")
+        ArkFr::from_bigint(ark_ff::BigInteger256::new(self.0))
+            .expect("value must be canonical (< modulus)")
     }
 }

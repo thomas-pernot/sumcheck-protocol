@@ -2,20 +2,19 @@
 // (Sanity Checks, the full sumcheck protocol benchmark, and offline/online timing),
 // so that main.rs only orchestrates top-level calls.
 
-use ark_test_curves::bls12_381::Fr;
-use ark_ff::{UniformRand, Field, PrimeField, BigInteger384, BigInteger256};
+use ark_ff::{BigInteger256, BigInteger384, Field, PrimeField, UniformRand};
 use ark_linear_sumcheck::ml_sumcheck::MLSumcheck;
 use ark_poly::MultilinearExtension;
+use ark_test_curves::bls12_381::Fr;
 use std::fs::{File, OpenOptions};
 
-use std::time::{Duration, Instant};
-use std::sync::atomic::Ordering;
 use std::io::{Write, stdout};
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 use crate::improved::arithmetic::{
-    FAST_PATH_COUNT, SLOW_PATH_COUNT,
-    adaptive_dot_product_accumulate, extrapolate_dot_product,
-    small_big_raw, finalize_delayed_reduction,
+    FAST_PATH_COUNT, SLOW_PATH_COUNT, adaptive_dot_product_accumulate, extrapolate_dot_product,
+    finalize_delayed_reduction, small_big_raw,
 };
 use crate::improved::protocol::{EvalProductSV, LinearTimeSC, SumcheckProtocol};
 use crate::improved::streaming::MockStream;
@@ -85,8 +84,9 @@ fn run_batch_multiplication_benchmark() {
     // delayed-reduction technique's true achievable throughput, stripped of the per-term
     // detection cost that extrapolate_dot_product necessarily pays in the general case (it
     // cannot know in advance which elements are small).
-    let start0 =  Instant::now();
-    let small_bigints: Vec<BigInteger256> = small_elements.iter().map(|e| e.into_bigint()).collect();
+    let start0 = Instant::now();
+    let small_bigints: Vec<BigInteger256> =
+        small_elements.iter().map(|e| e.into_bigint()).collect();
     let mut acc_precomputed_small = Fr::ZERO;
     let start = Instant::now();
     let mut global_t = BigInteger384::zero();
@@ -98,22 +98,43 @@ fn run_batch_multiplication_benchmark() {
     let dur_precomputed_small = start.elapsed().as_secs_f64() * 1000.0;
     let dur_small = start0.elapsed().as_secs_f64() * 1000.0;
 
-    assert_eq!(acc_naive_small, acc_precomputed_small, "Mathematical mismatch on Precomputed Small!");
+    assert_eq!(
+        acc_naive_small, acc_precomputed_small,
+        "Mathematical mismatch on Precomputed Small!"
+    );
 
     println!("------------------------------------------------------------");
     println!("| Configuration                                     | Time (ms) |");
     println!("------------------------------------------------------------");
-    println!("| Naive (Big Elements)                              | {:10.4}   |", dur_naive_big);
-    println!("| Naive (Small Elements)                            | {:10.4}   |", dur_naive_small);
-    println!("| Small-big multiplication (bigints precomputed)    | {:10.4}   |", dur_precomputed_small);
-    println!("| Small-big multiplication (no precomputation)    | {:10.4}   |", dur_small);
+    println!(
+        "| Naive (Big Elements)                              | {:10.4}   |",
+        dur_naive_big
+    );
+    println!(
+        "| Naive (Small Elements)                            | {:10.4}   |",
+        dur_naive_small
+    );
+    println!(
+        "| Small-big multiplication (bigints precomputed)    | {:10.4}   |",
+        dur_precomputed_small
+    );
+    println!(
+        "| Small-big multiplication (no precomputation)    | {:10.4}   |",
+        dur_small
+    );
     println!("------------------------------------------------------------");
 
-    let mut file = File::create("csv/multiplication_ratio_batch.csv").expect("Unable to create batch ratio file");
+    let mut file = File::create("csv/multiplication_ratio_batch.csv")
+        .expect("Unable to create batch ratio file");
     writeln!(file, "Operation,Time_ms").unwrap();
     writeln!(file, "Naive (Big Elements),{:.4}", dur_naive_big).unwrap();
     writeln!(file, "Naive (Small Elements),{:.4}", dur_naive_small).unwrap();
-    writeln!(file, "Small-big (Small bigints precomputed),{:.4}", dur_precomputed_small).unwrap();
+    writeln!(
+        file,
+        "Small-big (Small bigints precomputed),{:.4}",
+        dur_precomputed_small
+    )
+    .unwrap();
     writeln!(file, "Small-big (No precomputation),{:.4}", dur_small).unwrap();
     file.flush().unwrap();
 }
@@ -135,18 +156,26 @@ fn run_solo_multiplication_benchmark() {
         let expected = small_as_fr * bigs[i];
         let mut global_t = BigInteger384::zero();
         small_big_raw(&mut global_t, small, &bigs[i].into_bigint());
-        assert_eq!(finalize_delayed_reduction(&global_t), expected, "small_big_raw mismatch");
+        assert_eq!(
+            finalize_delayed_reduction(&global_t),
+            expected,
+            "small_big_raw mismatch"
+        );
     }
 
     let mut sink = Fr::ZERO;
 
     let start = Instant::now();
-    for i in 0..size { sink += bigs[i] * bigs2[i]; }
+    for i in 0..size {
+        sink += bigs[i] * bigs2[i];
+    }
     sink = std::hint::black_box(sink);
     let dur_bb = start.elapsed().as_secs_f64() * 1e9 / size as f64;
 
     let start = Instant::now();
-    for i in 0..size { sink += small_as_fr * bigs[i]; }
+    for i in 0..size {
+        sink += small_as_fr * bigs[i];
+    }
     sink = std::hint::black_box(sink);
     let dur_arkworks = start.elapsed().as_secs_f64() * 1e9 / size as f64;
 
@@ -165,19 +194,45 @@ fn run_solo_multiplication_benchmark() {
     println!("------------------------------------------------------------");
     println!("| Configuration                    | Time (ns/call)      |");
     println!("------------------------------------------------------------");
-    println!("| bb (native big * big)            | {:10.2}             |", dur_bb);
-    println!("| arkworks (Fr::from(small) * big) | {:10.2}             |", dur_arkworks);
-    println!("| small_big_raw (without conversion and reduction)    | {:10.2}             |", dur_mac);
-    println!("| small_big_raw (with conversion and reduction)    | {:10.2}             |", dur_mac0);
+    println!(
+        "| bb (native big * big)            | {:10.2}             |",
+        dur_bb
+    );
+    println!(
+        "| arkworks (Fr::from(small) * big) | {:10.2}             |",
+        dur_arkworks
+    );
+    println!(
+        "| small_big_raw (without conversion and reduction)    | {:10.2}             |",
+        dur_mac
+    );
+    println!(
+        "| small_big_raw (with conversion and reduction)    | {:10.2}             |",
+        dur_mac0
+    );
     println!("------------------------------------------------------------");
-    assert!(sink != Fr::ZERO, "sink was optimized away -- benchmark results are meaningless");
+    assert!(
+        sink != Fr::ZERO,
+        "sink was optimized away -- benchmark results are meaningless"
+    );
 
-    let mut file = File::create("csv/multiplication_ratio_solo.csv").expect("Unable to create solo ratio file");
+    let mut file = File::create("csv/multiplication_ratio_solo.csv")
+        .expect("Unable to create solo ratio file");
     writeln!(file, "Operation,Time_ns").unwrap();
     writeln!(file, "bb (native big * big),{:.4}", dur_bb).unwrap();
     writeln!(file, "arkworks (Fr::from(small) * big),{:.4}", dur_arkworks).unwrap();
-    writeln!(file, "small_big_raw (without conversion and reduction),{:.4}", dur_mac).unwrap();
-    writeln!(file, "small_big_raw (with conversion and reduction),{:.4}", dur_mac0).unwrap();
+    writeln!(
+        file,
+        "small_big_raw (without conversion and reduction),{:.4}",
+        dur_mac
+    )
+    .unwrap();
+    writeln!(
+        file,
+        "small_big_raw (with conversion and reduction),{:.4}",
+        dur_mac0
+    )
+    .unwrap();
     file.flush().unwrap();
 }
 
@@ -228,7 +283,10 @@ pub fn test_range_variables_3d(max_vars: usize, d: usize, num_runs: u32, out_fil
         println!("\n==================================================");
         println!(
             " Benchmarking for {} variables (2^{} = {} points, d={})",
-            num_v, num_v, 1 << num_v, d
+            num_v,
+            num_v,
+            1 << num_v,
+            d
         );
         println!(" Average over {} runs...", num_runs);
         println!("==================================================");
@@ -323,10 +381,18 @@ fn multivariate_test(num_vars: usize, d: usize) -> (Duration, Duration, Duration
 
     // --- SANITY CHECK 0 INTEGRATION ---
     // Print stats and automatically reset counters for the next variable iteration
-    println!("\n[STATS] Evaluation results for num_vars = {} and degree d = {}:", num_vars, d);
+    println!(
+        "\n[STATS] Evaluation results for num_vars = {} and degree d = {}:",
+        num_vars, d
+    );
     print_and_reset_arithmetic_counters();
 
-    (duration_arkworks, duration_vanilla, duration_sb1, duration_sv)
+    (
+        duration_arkworks,
+        duration_vanilla,
+        duration_sb1,
+        duration_sv,
+    )
 }
 
 // =================================================================================================
@@ -373,7 +439,8 @@ pub fn bench_run_seq_vs_parallel() {
     println!("==================================================");
 
     let filename = "csv/run_seq_vs_parallel.csv";
-    let mut file = File::create(filename).expect("Unable to create run seq/parallel benchmark file");
+    let mut file =
+        File::create(filename).expect("Unable to create run seq/parallel benchmark file");
     writeln!(file, "Variables,Degree,Run_Sequential_ms,Run_Parallel_ms").unwrap();
     drop(file); // Close to avoid borrow issues, append mode will be used below
 
@@ -404,7 +471,9 @@ pub fn bench_run_seq_vs_parallel() {
             let mut expected_sum = Fr::ZERO;
             for x in 0..hypercube_size {
                 let mut product_at_x = Fr::ONE;
-                for k in 0..d { product_at_x *= list_of_poly[k].evaluations[x]; }
+                for k in 0..d {
+                    product_at_x *= list_of_poly[k].evaluations[x];
+                }
                 expected_sum += product_at_x;
             }
 
@@ -432,7 +501,12 @@ pub fn bench_run_seq_vs_parallel() {
             avg_sequential_ms, avg_parallel_ms
         );
 
-        writeln!(file, "{},{},{:.4},{:.4}", l, d, avg_sequential_ms, avg_parallel_ms).unwrap();
+        writeln!(
+            file,
+            "{},{},{:.4},{:.4}",
+            l, d, avg_sequential_ms, avg_parallel_ms
+        )
+        .unwrap();
         file.flush().unwrap();
     }
 
@@ -494,7 +568,12 @@ pub fn run_all_sc_memory_benchmark() {
     println!("\n[GLOBAL OK] All memory benchmarks completed successfully!");
 }
 
-pub fn test_range_variables_3d_memory(max_vars: usize, d: usize, num_runs: u32, out_filename: &str) {
+pub fn test_range_variables_3d_memory(
+    max_vars: usize,
+    d: usize,
+    num_runs: u32,
+    out_filename: &str,
+) {
     let mut file = OpenOptions::new()
         .write(true)
         .append(true)
@@ -505,7 +584,10 @@ pub fn test_range_variables_3d_memory(max_vars: usize, d: usize, num_runs: u32, 
         println!("\n==================================================");
         println!(
             " Measuring memory for {} variables (2^{} = {} points, d={})",
-            num_v, num_v, 1 << num_v, d
+            num_v,
+            num_v,
+            1 << num_v,
+            d
         );
         println!(" Average over {} run(s)...", num_runs);
         println!("==================================================");
@@ -579,30 +661,28 @@ fn multivariate_memory_test(num_vars: usize, d: usize) -> (usize, usize, usize, 
     // --- LinearTimeSC Vanilla ---
     let linear_time_protocol_vanilla = LinearTimeSC;
     let mut stream_vanilla = MockStream::new(l, d_len, &list_of_poly);
-    let (accepted_vanilla, mem_vanilla) = measure_peak_bytes(|| {
-        linear_time_protocol_vanilla.run(&mut stream_vanilla, expected_sum)
-    });
+    let (accepted_vanilla, mem_vanilla) =
+        measure_peak_bytes(|| linear_time_protocol_vanilla.run(&mut stream_vanilla, expected_sum));
     assert!(accepted_vanilla);
 
     // --- LinearTimeSC SB1 ---
     let linear_time_protocol_sb1 = LinearTimeSC;
     let mut stream_sb1 = MockStream::new(l, d_len, &list_of_poly);
-    let (accepted_sb1, mem_sb1) = measure_peak_bytes(|| {
-        linear_time_protocol_sb1.run_sb_1(&mut stream_sb1, expected_sum)
-    });
+    let (accepted_sb1, mem_sb1) =
+        measure_peak_bytes(|| linear_time_protocol_sb1.run_sb_1(&mut stream_sb1, expected_sum));
     assert!(accepted_sb1);
 
     // --- EvalProductSV: single run() call ---
     let eval_product_sv_protocol = EvalProductSV::new(d_len, l);
     let mut stream_sv = MockStream::new(l, d_len, &list_of_poly);
-    let (accepted_sv, mem_sv) = measure_peak_bytes(|| {
-        eval_product_sv_protocol.run(&mut stream_sv, expected_sum)
-    });
+    let (accepted_sv, mem_sv) =
+        measure_peak_bytes(|| eval_product_sv_protocol.run(&mut stream_sv, expected_sum));
     assert!(accepted_sv);
 
     println!(
         "[MEM] num_vars={} d={} | Arkworks={:.2} KB | Vanilla={:.2} KB | SB1={:.2} KB | EvalProductSV={:.2} KB",
-        num_vars, d,
+        num_vars,
+        d,
         mem_ark as f64 / 1024.0,
         mem_vanilla as f64 / 1024.0,
         mem_sb1 as f64 / 1024.0,
@@ -623,7 +703,7 @@ fn multivariate_memory_test(num_vars: usize, d: usize) -> (usize, usize, usize, 
 // =================================================================================================
 
 use crate::improved::bigint_sumcheck::{
-    bigint_linear_time_sc_sb1, bigint_linear_time_sc_sb_all, bigint_linear_time_sc_vanilla,
+    bigint_linear_time_sc_sb_all, bigint_linear_time_sc_sb1, bigint_linear_time_sc_vanilla,
 };
 
 pub fn bench_bigint_vanilla_vs_sb() {
@@ -679,9 +759,15 @@ pub fn bench_bigint_vanilla_vs_sb() {
                 let ok_sb_all = bigint_linear_time_sc_sb_all(&mut stream_sb_all, expected_sum);
                 total_sb_all += start.elapsed();
 
-                assert!(ok_vanilla, "bigint vanilla REJECTED for d={d} num_vars={num_vars}");
+                assert!(
+                    ok_vanilla,
+                    "bigint vanilla REJECTED for d={d} num_vars={num_vars}"
+                );
                 assert!(ok_sb1, "bigint 1-sb REJECTED for d={d} num_vars={num_vars}");
-                assert!(ok_sb_all, "bigint sb-all REJECTED for d={d} num_vars={num_vars}");
+                assert!(
+                    ok_sb_all,
+                    "bigint sb-all REJECTED for d={d} num_vars={num_vars}"
+                );
 
                 println!("Done.");
             }
@@ -692,15 +778,23 @@ pub fn bench_bigint_vanilla_vs_sb() {
 
             println!(
                 "d={d:<2} num_vars={num_vars:<2} : vanilla = {avg_vanilla_ms:8.3} ms | 1-sb = {avg_sb1_ms:8.3} ms ({:.3}x) | sb-all = {avg_sb_all_ms:8.3} ms ({:.3}x)",
-                avg_vanilla_ms / avg_sb1_ms, avg_vanilla_ms / avg_sb_all_ms
+                avg_vanilla_ms / avg_sb1_ms,
+                avg_vanilla_ms / avg_sb_all_ms
             );
 
-            writeln!(file, "{},{},{:.4},{:.4},{:.4}", num_vars, d, avg_vanilla_ms, avg_sb1_ms, avg_sb_all_ms).unwrap();
+            writeln!(
+                file,
+                "{},{},{:.4},{:.4},{:.4}",
+                num_vars, d, avg_vanilla_ms, avg_sb1_ms, avg_sb_all_ms
+            )
+            .unwrap();
             file.flush().unwrap();
         }
     }
 
-    println!("\n[BIGINT OK] All configurations accepted by the verifier -- results written to csv/bigint_vanilla_vs_sb.csv");
+    println!(
+        "\n[BIGINT OK] All configurations accepted by the verifier -- results written to csv/bigint_vanilla_vs_sb.csv"
+    );
 }
 
 /// NEW ! TO UNDERSTAND : memory equivalent of bench_bigint_vanilla_vs_sb, mirroring
@@ -737,19 +831,24 @@ pub fn bench_bigint_memory() {
             let (ok_vanilla, mem_vanilla) = measure_peak_bytes(|| {
                 bigint_linear_time_sc_vanilla(&mut stream_vanilla, expected_sum)
             });
-            assert!(ok_vanilla, "bigint vanilla REJECTED for d={d} num_vars={num_vars}");
+            assert!(
+                ok_vanilla,
+                "bigint vanilla REJECTED for d={d} num_vars={num_vars}"
+            );
 
             let mut stream_sb1 = MockStream::new(num_vars, d, &list_of_poly);
-            let (ok_sb1, mem_sb1) = measure_peak_bytes(|| {
-                bigint_linear_time_sc_sb1(&mut stream_sb1, expected_sum)
-            });
+            let (ok_sb1, mem_sb1) =
+                measure_peak_bytes(|| bigint_linear_time_sc_sb1(&mut stream_sb1, expected_sum));
             assert!(ok_sb1, "bigint 1-sb REJECTED for d={d} num_vars={num_vars}");
 
             let mut stream_sb_all = MockStream::new(num_vars, d, &list_of_poly);
             let (ok_sb_all, mem_sb_all) = measure_peak_bytes(|| {
                 bigint_linear_time_sc_sb_all(&mut stream_sb_all, expected_sum)
             });
-            assert!(ok_sb_all, "bigint sb-all REJECTED for d={d} num_vars={num_vars}");
+            assert!(
+                ok_sb_all,
+                "bigint sb-all REJECTED for d={d} num_vars={num_vars}"
+            );
 
             let vanilla_kb = mem_vanilla as f64 / 1024.0;
             let sb1_kb = mem_sb1 as f64 / 1024.0;
@@ -757,7 +856,12 @@ pub fn bench_bigint_memory() {
 
             println!("Vanilla={vanilla_kb:.2} KB | 1-sb={sb1_kb:.2} KB | sb-all={sb_all_kb:.2} KB");
 
-            writeln!(file, "{},{},{:.4},{:.4},{:.4}", num_vars, d, vanilla_kb, sb1_kb, sb_all_kb).unwrap();
+            writeln!(
+                file,
+                "{},{},{:.4},{:.4},{:.4}",
+                num_vars, d, vanilla_kb, sb1_kb, sb_all_kb
+            )
+            .unwrap();
             file.flush().unwrap();
         }
     }
@@ -787,7 +891,9 @@ pub fn bench_mul_bb_vs_arkworks() {
 
     let bigs_a: Vec<Fr> = (0..size).map(|_| Fr::rand(&mut rng)).collect();
     let bigs_b: Vec<Fr> = (0..size).map(|_| Fr::rand(&mut rng)).collect();
-    let smalls: Vec<u64> = (0..size).map(|_| rand::Rng::gen_range(&mut rng, 0u64..(1u64 << 20))).collect();
+    let smalls: Vec<u64> = (0..size)
+        .map(|_| rand::Rng::gen_range(&mut rng, 0u64..(1u64 << 20)))
+        .collect();
 
     let std_a: Vec<StdFr2> = bigs_a.iter().map(|f| StdFr2(f.into_bigint().0)).collect();
     let std_b: Vec<StdFr2> = bigs_b.iter().map(|f| StdFr2(f.into_bigint().0)).collect();
@@ -801,19 +907,25 @@ pub fn bench_mul_bb_vs_arkworks() {
 
     let start = Instant::now();
     let mut sink_ark = Fr::ZERO;
-    for i in 0..size { sink_ark += bigs_a[i] * bigs_b[i]; }
+    for i in 0..size {
+        sink_ark += bigs_a[i] * bigs_b[i];
+    }
     sink_ark = std::hint::black_box(sink_ark);
     let t_arkworks = start.elapsed().as_secs_f64() * 1e9 / size as f64;
 
     let start = Instant::now();
     let mut sink_bb = StdFr2::zero();
-    for i in 0..size { sink_bb = sink_bb.add(&std_a[i].mul_bb(&std_b[i])); }
+    for i in 0..size {
+        sink_bb = sink_bb.add(&std_a[i].mul_bb(&std_b[i]));
+    }
     sink_bb = std::hint::black_box(sink_bb);
     let t_mul_bb = start.elapsed().as_secs_f64() * 1e9 / size as f64;
 
     let start = Instant::now();
     let mut sink_sb = StdFr2::zero();
-    for i in 0..size { sink_sb = sink_sb.add(&std_a[i].mul_sb(smalls[i])); }
+    for i in 0..size {
+        sink_sb = sink_sb.add(&std_a[i].mul_sb(smalls[i]));
+    }
     sink_sb = std::hint::black_box(sink_sb);
     let t_mul_sb = start.elapsed().as_secs_f64() * 1e9 / size as f64;
 
@@ -825,7 +937,10 @@ pub fn bench_mul_bb_vs_arkworks() {
         "\nratio mul_bb / arkworks Fr*Fr : {:.3}x  (>1 => our big-big is slower)",
         t_mul_bb / t_arkworks
     );
-    println!("ratio mul_sb / arkworks Fr*Fr : {:.3}x", t_mul_sb / t_arkworks);
+    println!(
+        "ratio mul_sb / arkworks Fr*Fr : {:.3}x",
+        t_mul_sb / t_arkworks
+    );
 
     // assert! (not debug_assert!) -- keeps sink alive in --release, see the earlier
     // debug_assert! post-mortem in this same file's history.
@@ -873,8 +988,12 @@ pub fn bench_barrett_variants() {
         let sa = StdFr2(a.into_bigint().0);
         let sb = StdFr2(b.into_bigint().0);
         let expected = (a * b).into_bigint().0;
-        if sa.mul_bb_truncated(&sb).0 != expected { mismatches_trunc += 1; }
-        if sa.mul_bb_mu4shift(&sb).0 != expected { mismatches_mu4 += 1; }
+        if sa.mul_bb_truncated(&sb).0 != expected {
+            mismatches_trunc += 1;
+        }
+        if sa.mul_bb_mu4shift(&sb).0 != expected {
+            mismatches_mu4 += 1;
+        }
     }
     println!("[Correction] mul_bb_truncated : {mismatches_trunc}/{n} erreurs.");
     println!("[Correction] mul_bb_mu4shift  : {mismatches_mu4}/{n} erreurs.");
@@ -895,28 +1014,36 @@ pub fn bench_barrett_variants() {
 
         let start = Instant::now();
         let mut sink_ark = Fr::ZERO;
-        for i in 0..size { sink_ark += bigs_a[i] * bigs_b[i]; }
+        for i in 0..size {
+            sink_ark += bigs_a[i] * bigs_b[i];
+        }
         sink_ark = std::hint::black_box(sink_ark);
         totals[0] += start.elapsed().as_secs_f64() * 1e9 / size as f64;
         assert!(sink_ark != Fr::ZERO);
 
         let start = Instant::now();
         let mut sink_bb = StdFr2::zero();
-        for i in 0..size { sink_bb = sink_bb.add(&std_a[i].mul_bb(&std_b[i])); }
+        for i in 0..size {
+            sink_bb = sink_bb.add(&std_a[i].mul_bb(&std_b[i]));
+        }
         sink_bb = std::hint::black_box(sink_bb);
         totals[1] += start.elapsed().as_secs_f64() * 1e9 / size as f64;
         assert!(sink_bb != StdFr2::zero());
 
         let start = Instant::now();
         let mut sink_trunc = StdFr2::zero();
-        for i in 0..size { sink_trunc = sink_trunc.add(&std_a[i].mul_bb_truncated(&std_b[i])); }
+        for i in 0..size {
+            sink_trunc = sink_trunc.add(&std_a[i].mul_bb_truncated(&std_b[i]));
+        }
         sink_trunc = std::hint::black_box(sink_trunc);
         totals[2] += start.elapsed().as_secs_f64() * 1e9 / size as f64;
         assert!(sink_trunc != StdFr2::zero());
 
         let start = Instant::now();
         let mut sink_mu4 = StdFr2::zero();
-        for i in 0..size { sink_mu4 = sink_mu4.add(&std_a[i].mul_bb_mu4shift(&std_b[i])); }
+        for i in 0..size {
+            sink_mu4 = sink_mu4.add(&std_a[i].mul_bb_mu4shift(&std_b[i]));
+        }
         sink_mu4 = std::hint::black_box(sink_mu4);
         totals[3] += start.elapsed().as_secs_f64() * 1e9 / size as f64;
         assert!(sink_mu4 != StdFr2::zero());
@@ -927,8 +1054,16 @@ pub fn bench_barrett_variants() {
     println!("--- Moyenne sur {NUM_TIMING_RUNS} runs de {size} operations ---");
     println!("arkworks Fr*Fr                   : {:8.2} ns", avg[0]);
     println!("StdFr2::mul_bb (baseline)         : {:8.2} ns", avg[1]);
-    println!("StdFr2::mul_bb_truncated          : {:8.2} ns   ({:+.1}% vs baseline)", avg[2], 100.0*(1.0 - avg[2]/avg[1]));
-    println!("StdFr2::mul_bb_mu4shift           : {:8.2} ns   ({:+.1}% vs baseline)", avg[3], 100.0*(1.0 - avg[3]/avg[1]));
+    println!(
+        "StdFr2::mul_bb_truncated          : {:8.2} ns   ({:+.1}% vs baseline)",
+        avg[2],
+        100.0 * (1.0 - avg[2] / avg[1])
+    );
+    println!(
+        "StdFr2::mul_bb_mu4shift           : {:8.2} ns   ({:+.1}% vs baseline)",
+        avg[3],
+        100.0 * (1.0 - avg[3] / avg[1])
+    );
 
     let filename = "csv/barrett_variants.csv";
     let mut file = File::create(filename).expect("Unable to create barrett variants file");

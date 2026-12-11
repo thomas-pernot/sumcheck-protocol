@@ -1,13 +1,13 @@
 // Auxiliary functions
 
-use ark_test_curves::bls12_381::Fr;
+use ark_ff::{Field, UniformRand};
+use ark_linear_sumcheck::ml_sumcheck::data_structures::ListOfProductsOfPolynomials;
 use ark_poly::polynomial::multivariate::{SparsePolynomial, SparseTerm, Term};
 use ark_poly::univariate::DensePolynomial;
-use ark_poly::{DenseMultilinearExtension, DenseMVPolynomial, DenseUVPolynomial, Polynomial};
-use ark_ff::{UniformRand, Field};
-use ark_linear_sumcheck::ml_sumcheck::data_structures::ListOfProductsOfPolynomials;
+use ark_poly::{DenseMVPolynomial, DenseMultilinearExtension, DenseUVPolynomial, Polynomial};
 use ark_std::rand::Rng;
 use ark_std::rc::Rc;
+use ark_test_curves::bls12_381::Fr;
 use itertools::Itertools;
 
 // For debugging
@@ -142,8 +142,7 @@ pub fn find_polynomial_coeff(
                 .collect();
             let term_without_x_i = SparseTerm::new(clean_term_vec);
             a_terms.push((*coeff, term_without_x_i));
-        }
-        else {
+        } else {
             b_terms.push((*coeff, term.clone()));
         }
     }
@@ -154,7 +153,7 @@ pub fn find_polynomial_coeff(
     (a_x, b_x)
 }
 
-pub fn generate_sparse_poly<R: Rng>(rng : &mut R) -> SparsePolynomial<Fr, SparseTerm>{
+pub fn generate_sparse_poly<R: Rng>(rng: &mut R) -> SparsePolynomial<Fr, SparseTerm> {
     let n: usize = rng.gen_range(2..=10);
     let mut all_monomials: Vec<Vec<usize>> = (0..n).powerset().collect();
     let num_monomial = rng.gen_range(2..=10);
@@ -205,17 +204,19 @@ pub fn generate_small_evaluations_from_poly(poly: &SparsePolynomial<Fr, SparseTe
         .collect()
 }
 
-pub fn generate_poly_test<R: Rng>(rng : &mut R) -> (SparsePolynomial<Fr,SparseTerm> ,ListOfProductsOfPolynomials<Fr>){
+pub fn generate_poly_test<R: Rng>(
+    rng: &mut R,
+) -> (
+    SparsePolynomial<Fr, SparseTerm>,
+    ListOfProductsOfPolynomials<Fr>,
+) {
     let poly0 = generate_sparse_poly(rng);
     let num_vars = poly0.num_vars;
     let evaluations = generate_evaluations_from_poly(&poly0);
     let poly1 = DenseMultilinearExtension::from_evaluations_vec(num_vars, evaluations);
     let poly_rc = Rc::new(poly1);
     let mut list_of_products = ListOfProductsOfPolynomials::new(num_vars);
-    list_of_products.add_product(
-        vec![poly_rc],
-        Fr::ONE
-    );
+    list_of_products.add_product(vec![poly_rc], Fr::ONE);
     (poly0, list_of_products)
 }
 
@@ -247,7 +248,7 @@ pub fn format_multivariate_sparse_poly(poly: &SparsePolynomial<Fr, SparseTerm>) 
 
     for (i, (coeff, term)) in poly.terms.iter().enumerate() {
         if i > 0 {
-           let _ = write!(buffer, " + ");
+            let _ = write!(buffer, " + ");
         }
         if *coeff != Fr::ONE {
             let _ = write!(buffer, "{}*", ark_ff::PrimeField::into_bigint(*coeff));
@@ -260,10 +261,10 @@ pub fn format_multivariate_sparse_poly(poly: &SparsePolynomial<Fr, SparseTerm>) 
             match power {
                 1 => {
                     let _ = write!(buffer, "x_{}", var);
-                },
+                }
                 _ => {
                     let _ = write!(buffer, "x_{}^{}", var, power);
-                },
+                }
             };
             if i < vars.len() - 1 {
                 let _ = write!(buffer, ".");

@@ -7,8 +7,9 @@ mod utils;
 // NEW ! TO UNDERSTAND : main.rs no longer needs any of the arkworks/std imports that were
 // only used by the benchmark logic itself; that logic (and its imports) now lives in benchmark.rs.
 use crate::improved::benchmark::{
-    run_multiplication_ratio_benchmark, run_all_sc_benchmark, bench_run_seq_vs_parallel,
-    run_all_sc_memory_benchmark, bench_bigint_vanilla_vs_sb, bench_bigint_memory, bench_mul_bb_vs_arkworks, bench_barrett_variants,
+    bench_barrett_variants, bench_bigint_memory, bench_bigint_vanilla_vs_sb,
+    bench_mul_bb_vs_arkworks, bench_run_seq_vs_parallel, run_all_sc_benchmark,
+    run_all_sc_memory_benchmark, run_multiplication_ratio_benchmark,
 };
 use crate::naive::benchmark::bench_naive_vs_arkworks_vs_optimized;
 use std::fs;
@@ -26,7 +27,6 @@ use peak_alloc::PeakAlloc;
 pub static PEAK_ALLOC: PeakAlloc = PeakAlloc;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-
     fs::create_dir_all("csv")?;
     // NEW ! TO UNDERSTAND : main() is now just a thin sequence of top-level benchmark calls,
     // all the actual logic lives in benchmark.rs

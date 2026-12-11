@@ -37,7 +37,14 @@ pub fn extrapolate_dot_product(
             *accumulator += window_evals[i] * coefficients[i];
         }
     } else {
-        adaptive_dot_product_accumulate_precomputed(accumulator, window_evals, coeff_limbs, coefficients, local_fast, local_slow);
+        adaptive_dot_product_accumulate_precomputed(
+            accumulator,
+            window_evals,
+            coeff_limbs,
+            coefficients,
+            local_fast,
+            local_slow,
+        );
     }
 }
 

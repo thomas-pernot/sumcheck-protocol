@@ -12,17 +12,19 @@
 // exact same `(small: u64, big: &Fr) -> Fr` signature) -- NOT a stand-in from the
 // current `improved` architecture.
 
-use std::time::{Duration, Instant};
 use std::fs::File;
 use std::io::Write;
+use std::time::{Duration, Instant};
 
 use ark_ff::PrimeField;
 use ark_linear_sumcheck::ml_sumcheck::MLSumcheck;
 use ark_test_curves::bls12_381::Fr;
 
-use crate::naive::protocol::sc_protocol as sc_protocol_naive;
-use crate::utils::{compute_hypercube_sum, generate_poly_test, generate_small_evaluations_from_poly};
 use crate::improved::arithmetic::small_big_mul_raw;
+use crate::naive::protocol::sc_protocol as sc_protocol_naive;
+use crate::utils::{
+    compute_hypercube_sum, generate_poly_test, generate_small_evaluations_from_poly,
+};
 
 const NUM_RUNS: u32 = 5;
 
@@ -149,7 +151,11 @@ fn sc_protocol_improved(num_vars: usize, small_evals: &[u64]) -> (Fr, Vec<(Fr, F
 /// checks that claimed_sum matches the external ground truth, and that each round's
 /// (p0, p1) satisfies p0 + p1 == the running claim, folding the claim via
 /// p0 + r_i*(p1-p0) exactly as the standard sum-check relation requires.
-fn run_sc_protocol_improved_checked(num_vars: usize, small_evals: &[u64], expected_sum: Fr) -> bool {
+fn run_sc_protocol_improved_checked(
+    num_vars: usize,
+    small_evals: &[u64],
+    expected_sum: Fr,
+) -> bool {
     let (claimed_sum, proofs) = sc_protocol_improved(num_vars, small_evals);
 
     if claimed_sum != expected_sum {
@@ -174,8 +180,13 @@ pub fn bench_naive_vs_arkworks_vs_optimized() {
     println!("==================================================");
 
     let filename = "csv/naive_vs_arkworks_vs_optimized.csv";
-    let mut file = File::create(filename).expect("Unable to create naive vs arkworks vs optimized file");
-    writeln!(file, "Run,NumVars,Naive_ms,Arkworks_ms,Optimized_ms,Naive_Sum,Arkworks_Sum,Optimized_Sum").unwrap();
+    let mut file =
+        File::create(filename).expect("Unable to create naive vs arkworks vs optimized file");
+    writeln!(
+        file,
+        "Run,NumVars,Naive_ms,Arkworks_ms,Optimized_ms,Naive_Sum,Arkworks_Sum,Optimized_Sum"
+    )
+    .unwrap();
 
     let mut total_naive = Duration::ZERO;
     let mut total_arkworks = Duration::ZERO;
@@ -196,7 +207,10 @@ pub fn bench_naive_vs_arkworks_vs_optimized() {
         let t_naive = start.elapsed();
         assert!(ok_naive, "naive protocol REJECTED on run {run}");
         total_naive += t_naive;
-        println!("   naive     : {:8.3} ms (sum = {gamma})", t_naive.as_secs_f64() * 1000.0);
+        println!(
+            "   naive     : {:8.3} ms (sum = {gamma})",
+            t_naive.as_secs_f64() * 1000.0
+        );
 
         // -------------------- Arkworks --------------------
         let start = Instant::now();
@@ -204,16 +218,26 @@ pub fn bench_naive_vs_arkworks_vs_optimized() {
         let t_arkworks = start.elapsed();
         let claimed_sum = MLSumcheck::extract_sum(&proof);
         total_arkworks += t_arkworks;
-        println!("   arkworks  : {:8.3} ms (sum = {})", t_arkworks.as_secs_f64() * 1000.0, claimed_sum.into_bigint());
+        println!(
+            "   arkworks  : {:8.3} ms (sum = {})",
+            t_arkworks.as_secs_f64() * 1000.0,
+            claimed_sum.into_bigint()
+        );
 
         // -------------------- Optimized (historical sc_protocol_improved) --------------------
         let evals_small: Vec<u64> = generate_small_evaluations_from_poly(&poly0);
         let start = Instant::now();
         let ok_optimized = run_sc_protocol_improved_checked(num_vars, &evals_small, gamma);
         let t_optimized = start.elapsed();
-        assert!(ok_optimized, "optimized (sc_protocol_improved) protocol REJECTED on run {run}");
+        assert!(
+            ok_optimized,
+            "optimized (sc_protocol_improved) protocol REJECTED on run {run}"
+        );
         total_optimized += t_optimized;
-        println!("   optimized : {:8.3} ms", t_optimized.as_secs_f64() * 1000.0);
+        println!(
+            "   optimized : {:8.3} ms",
+            t_optimized.as_secs_f64() * 1000.0
+        );
 
         writeln!(
             file,
@@ -226,7 +250,8 @@ pub fn bench_naive_vs_arkworks_vs_optimized() {
             gamma,
             claimed_sum.into_bigint(),
             "accepted"
-        ).unwrap();
+        )
+        .unwrap();
         file.flush().unwrap();
     }
 

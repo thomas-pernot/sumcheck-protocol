@@ -4,7 +4,7 @@ use ark_poly::{DenseMultilinearExtension, MultilinearExtension};
 /// A trait representing a stream of evaluations for d polynomials.
 /// This allows the Prover to consume data chunk by chunk without loading
 /// the entire hypercube into RAM.
-pub trait PolynomialStream<F: PrimeField> : Sync {
+pub trait PolynomialStream<F: PrimeField>: Sync {
     /// Returns the total number of variables in the global protocol (l or v).
     fn num_vars(&self) -> usize;
 
@@ -106,6 +106,9 @@ impl<'a, F: PrimeField> PolynomialStream<F> for MockStream<'a, F> {
         let total_size = 1 << self.l;
         let start = chunk_index * chunk_size;
         let end = (start + chunk_size).min(total_size);
-        self.data.iter().map(|poly| poly.evaluations[start..end].to_vec()).collect()
+        self.data
+            .iter()
+            .map(|poly| poly.evaluations[start..end].to_vec())
+            .collect()
     }
 }

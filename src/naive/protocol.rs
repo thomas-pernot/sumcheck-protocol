@@ -7,8 +7,10 @@ use ark_std::rand::Rng;
 use ark_test_curves::bls12_381::Fr;
 
 use crate::naive::prover::prover_i;
-use crate::utils::{PolyType, poly_type, format_univariate_dense_poly, format_multivariate_sparse_poly};//, print_round_status, print_final_round_status};
 use crate::naive::verifier::{verifier_final, verifier_i};
+use crate::utils::{
+    PolyType, format_multivariate_sparse_poly, format_univariate_dense_poly, poly_type,
+}; //, print_round_status, print_final_round_status};
 
 // For debugging
 use tracing::debug;
@@ -19,7 +21,6 @@ pub fn sc_protocol<R: Rng>(
     gamma: Fr,
     rng: &mut R,
 ) -> bool {
-
     debug!("=== {:} ===", format_multivariate_sparse_poly(poly));
     debug!("=== Original claim (gamma) = {:?}", gamma);
 
@@ -30,7 +31,7 @@ pub fn sc_protocol<R: Rng>(
     let mut challenges = vec![];
     let mut current_claim = gamma;
 
-    for round in 0..poly.num_vars+1 {
+    for round in 0..poly.num_vars + 1 {
         let check_round_i = sc_protocol_round(
             round,
             poly,
@@ -40,7 +41,7 @@ pub fn sc_protocol<R: Rng>(
             rng,
         );
         if check_round_i == false {
-            println!("Check failure on round {}", round+1);
+            println!("Check failure on round {}", round + 1);
             return false;
         }
     }
@@ -59,25 +60,23 @@ pub fn sc_protocol_round<R: Rng>(
     challenges: &mut Vec<Fr>,
     rng: &mut R,
 ) -> bool {
-    if current_round<poly.num_vars{
+    if current_round < poly.num_vars {
         // 1) P generates univariate polynomial p_i(X_i) = SUM_ON_ALPHAS(poly(alpha_1, ..., X_i, ... alpha_n))
         let p_i: DensePolynomial<Fr> = prover_i(current_round, poly, poly_type, challenges);
 
-
         // 2) V checks that Sum of g_i(X) over {0,1} is the current_claim (i.e g_i(0) + g_i(1) = current_claim)
         let w_i = match verifier_i(&p_i, *current_claim, rng) {
-        
-            Ok(w_i) => w_i,  // 2.1) If that's the case, V sends a new challenge
-            
+            Ok(w_i) => w_i, // 2.1) If that's the case, V sends a new challenge
+
             // 2.2) Else, we return false : the sumcheck has failed
             Err(e) => {
                 tracing::error!("{}", e);
                 return false;
             }
-        };    
+        };
 
         // 3) Preparation for next round
-        
+
         challenges.push(w_i); // 3.1) We update the list of challenges
 
         // 3.2) We define the claim for the next round
@@ -88,30 +87,58 @@ pub fn sc_protocol_round<R: Rng>(
         // ============== LOGS FOR THE ROUND'S DEBUG  ==============
         debug!("=== DEBUG ROUND {} ===", current_round);
         debug!("  Current Claim V expects: {:?}", old_claim);
-        debug!("  Current challenges: {:?}", &challenges[..challenges.len()-1]);
+        debug!(
+            "  Current challenges: {:?}",
+            &challenges[..challenges.len() - 1]
+        );
         debug!("  {:?}", format_univariate_dense_poly(&p_i, current_round));
-        debug!("  p_{}(0) = {:?}", current_round, p_i.evaluate(&Fr::from(0)));
-        debug!("  p_{}(1) = {:?}", current_round, p_i.evaluate(&Fr::from(1)));
-        debug!("  p_{}(0) + p_{}(1) = {:?}", current_round, current_round, p_i.evaluate(&Fr::from(0))+p_i.evaluate(&Fr::from(1)));
+        debug!(
+            "  p_{}(0) = {:?}",
+            current_round,
+            p_i.evaluate(&Fr::from(0))
+        );
+        debug!(
+            "  p_{}(1) = {:?}",
+            current_round,
+            p_i.evaluate(&Fr::from(1))
+        );
+        debug!(
+            "  p_{}(0) + p_{}(1) = {:?}",
+            current_round,
+            current_round,
+            p_i.evaluate(&Fr::from(0)) + p_i.evaluate(&Fr::from(1))
+        );
         debug!("  New challenge = {:?}", w_i);
-        debug!("  Next claim: p_{}({:?}) = {:?}", current_round, w_i, next_claim);
+        debug!(
+            "  Next claim: p_{}({:?}) = {:?}",
+            current_round, w_i, next_claim
+        );
         // ========================================================
-    
+
         true // 3.4) We also confirm that the verifier accepted the proof of the round
-    }    
-    else {
+    } else {
         let final_result = verifier_final(poly, *current_claim, challenges);
         // =========== LOGS FOR THE FINAL CHECK ================
         debug!("=== DEBUG OF FINAL ROUND ===");
-        debug!("  Final claim to check by V: p_{}(w_{}) = p_{}({:?}) = {:?}",poly.num_vars, poly.num_vars, poly.num_vars, &challenges[challenges.len()-1],current_claim);
-        debug!("  Final evaluation: poly(w_0, ...,w_{}) = {:?}", poly.num_vars, poly.evaluate(challenges));
+        debug!(
+            "  Final claim to check by V: p_{}(w_{}) = p_{}({:?}) = {:?}",
+            poly.num_vars,
+            poly.num_vars,
+            poly.num_vars,
+            &challenges[challenges.len() - 1],
+            current_claim
+        );
+        debug!(
+            "  Final evaluation: poly(w_0, ...,w_{}) = {:?}",
+            poly.num_vars,
+            poly.evaluate(challenges)
+        );
         // =====================================================
         final_result
     }
-
 }
 
-/* 
+/*
 #[cfg(test)] // This module is only compiled when running 'cargo test'
 mod tests {
     use itertools::Itertools;

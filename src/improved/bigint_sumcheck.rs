@@ -12,7 +12,7 @@
 // existing `MockStream` unchanged), converting to `StdFr2` only at the boundary.
 
 use crate::improved::bigint_field::StdFr2;
-use crate::improved::engine::{get_u_hat_domain, EvaluationPoint};
+use crate::improved::engine::{EvaluationPoint, get_u_hat_domain};
 use crate::improved::streaming::PolynomialStream;
 use ark_test_curves::bls12_381::Fr;
 use rand::Rng;
@@ -121,7 +121,11 @@ pub struct BigIntVerifier {
 
 impl BigIntVerifier {
     pub fn new(d: usize) -> Self {
-        BigIntVerifier { d, s_i_evals: Vec::new(), challenges: Vec::new() }
+        BigIntVerifier {
+            d,
+            s_i_evals: Vec::new(),
+            challenges: Vec::new(),
+        }
     }
 
     pub fn add_s_i(&mut self, s_i: Vec<StdFr2>) {
@@ -131,7 +135,11 @@ impl BigIntVerifier {
     /// s_i(0) = c_i - s_i(1), reconstructed since the prover omits both the point at
     /// 0 and (implicitly) needs it recovered from the running claim c_i.
     pub fn compute_s_i_0(&self, c_i: StdFr2) -> StdFr2 {
-        let s_i_1 = if self.d >= 2 { self.s_i_evals[1] } else { self.s_i_evals[0] };
+        let s_i_1 = if self.d >= 2 {
+            self.s_i_evals[1]
+        } else {
+            self.s_i_evals[0]
+        };
         c_i.sub(&s_i_1)
     }
 
@@ -229,7 +237,10 @@ fn pull_and_convert(stream: &mut dyn PolynomialStream<Fr>) -> (Vec<Vec<StdFr2>>,
 }
 
 /// Vanilla: compute_s_i at every round.
-pub fn bigint_linear_time_sc_vanilla(stream: &mut dyn PolynomialStream<Fr>, sumcheck_claim: Fr) -> bool {
+pub fn bigint_linear_time_sc_vanilla(
+    stream: &mut dyn PolynomialStream<Fr>,
+    sumcheck_claim: Fr,
+) -> bool {
     let (list_of_arrays, num_vars) = pull_and_convert(stream);
     let d = list_of_arrays.len();
     let original = list_of_arrays.clone();
@@ -253,7 +264,10 @@ pub fn bigint_linear_time_sc_vanilla(stream: &mut dyn PolynomialStream<Fr>, sumc
 
 /// 1-sb: round 0 uses compute_s_i_sb, subsequent rounds use compute_s_i.
 /// Mirrors the existing `run_sb_1` / `linear_time_sc_sb_1` naming convention.
-pub fn bigint_linear_time_sc_sb1(stream: &mut dyn PolynomialStream<Fr>, sumcheck_claim: Fr) -> bool {
+pub fn bigint_linear_time_sc_sb1(
+    stream: &mut dyn PolynomialStream<Fr>,
+    sumcheck_claim: Fr,
+) -> bool {
     let (list_of_arrays, num_vars) = pull_and_convert(stream);
     let d = list_of_arrays.len();
     let original = list_of_arrays.clone();
@@ -285,7 +299,10 @@ pub fn bigint_linear_time_sc_sb1(stream: &mut dyn PolynomialStream<Fr>, sumcheck
 
 /// sb-all: compute_s_i_sb at EVERY round (extended variant, not in the original
 /// naming convention, added to show the cumulative effect across the whole protocol).
-pub fn bigint_linear_time_sc_sb_all(stream: &mut dyn PolynomialStream<Fr>, sumcheck_claim: Fr) -> bool {
+pub fn bigint_linear_time_sc_sb_all(
+    stream: &mut dyn PolynomialStream<Fr>,
+    sumcheck_claim: Fr,
+) -> bool {
     let (list_of_arrays, num_vars) = pull_and_convert(stream);
     let d = list_of_arrays.len();
     let original = list_of_arrays.clone();

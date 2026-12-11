@@ -1,5 +1,5 @@
-use crate::improved::engine::{EvaluationPoint, get_u_hat_domain};
 use crate::improved::arithmetic::small_big_mul_raw;
+use crate::improved::engine::{EvaluationPoint, get_u_hat_domain};
 use ark_ff::Field;
 use ark_poly::DenseMultilinearExtension;
 use ark_test_curves::bls12_381::Fr; // Ajuste le chemin selon ton projet
@@ -97,7 +97,7 @@ impl Prover {
 
                     let term = match u {
                         EvaluationPoint::Infinity => delta_p,
-                        EvaluationPoint::Value(v) => small_big_mul_raw(v,&delta_p) + p0,
+                        EvaluationPoint::Value(v) => small_big_mul_raw(v, &delta_p) + p0,
                     };
                     product_over_k *= term;
                 }

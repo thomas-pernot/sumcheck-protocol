@@ -1,9 +1,9 @@
+use crate::improved::arithmetic::{FAST_PATH_COUNT, SLOW_PATH_COUNT};
 use crate::improved::engine::EvaluationPoint;
 use crate::improved::engine::{
-    fold_hypercube_chunk, get_u_hat_domain, dynamic_folding_step, multi_product_eval,
-    precompute_kernel_cache, compute_lagrange_denominator_invs,
+    compute_lagrange_denominator_invs, dynamic_folding_step, fold_hypercube_chunk,
+    get_u_hat_domain, multi_product_eval, precompute_kernel_cache,
 };
-use crate::improved::arithmetic::{FAST_PATH_COUNT, SLOW_PATH_COUNT};
 use crate::improved::prover::Prover;
 use crate::improved::streaming::PolynomialStream;
 use crate::improved::verifier::Verifier;
@@ -62,12 +62,22 @@ impl LinearTimeSC {
         num_poly: usize,
         sumcheck_claim: Fr,
     ) -> bool {
-        assert!(list_of_poly.len() > 0, "Cannot run sumcheck on an empty list of polynomials");
+        assert!(
+            list_of_poly.len() > 0,
+            "Cannot run sumcheck on an empty list of polynomials"
+        );
         let num_vars = list_of_poly[0].num_vars;
         for p in list_of_poly {
-            assert_eq!(num_vars, p.num_vars, "All polynomials must have the same number of variables");
+            assert_eq!(
+                num_vars, p.num_vars,
+                "All polynomials must have the same number of variables"
+            );
         }
-        assert_eq!(list_of_poly.len(), num_poly, "Number of multilinear polynomials must equal {num_poly}");
+        assert_eq!(
+            list_of_poly.len(),
+            num_poly,
+            "Number of multilinear polynomials must equal {num_poly}"
+        );
 
         let mut prover = Prover::new(list_of_poly);
         let mut verifier = Verifier::new(num_poly);
@@ -91,12 +101,22 @@ impl LinearTimeSC {
         num_poly: usize,
         sumcheck_claim: Fr,
     ) -> bool {
-        assert!(list_of_poly.len() > 0, "Cannot run sumcheck on an empty list of polynomials");
+        assert!(
+            list_of_poly.len() > 0,
+            "Cannot run sumcheck on an empty list of polynomials"
+        );
         let num_vars = list_of_poly[0].num_vars;
         for p in list_of_poly {
-            assert_eq!(num_vars, p.num_vars, "All polynomials must have the same number of variables");
+            assert_eq!(
+                num_vars, p.num_vars,
+                "All polynomials must have the same number of variables"
+            );
         }
-        assert_eq!(list_of_poly.len(), num_poly, "Number of multilinear polynomials must equal {num_poly}");
+        assert_eq!(
+            list_of_poly.len(),
+            num_poly,
+            "Number of multilinear polynomials must equal {num_poly}"
+        );
 
         let mut prover = Prover::new(list_of_poly);
         let mut verifier = Verifier::new(num_poly);
@@ -145,10 +165,16 @@ impl EvalProductSV {
         let v_star_exact = argument.ln() / base.ln();
 
         let mut omega_1 = v_star_exact.round() as usize;
-        if omega_1 < 1 { omega_1 = 1; }
-        if omega_1 > num_vars { omega_1 = num_vars; }
+        if omega_1 < 1 {
+            omega_1 = 1;
+        }
+        if omega_1 > num_vars {
+            omega_1 = num_vars;
+        }
 
-        Self { early_window_size: omega_1 }
+        Self {
+            early_window_size: omega_1,
+        }
     }
 
     /// Builds the extrapolated evaluation grid over the early window, processing chunks in
@@ -185,7 +211,14 @@ impl EvalProductSV {
                 // below, instead of once per term (see the note in arithmetic.rs).
                 let mut local_fast: u64 = 0;
                 let mut local_slow: u64 = 0;
-                let partial = multi_product_eval(&chunk, d, early_window_size, &kernel_cache, &mut local_fast, &mut local_slow);
+                let partial = multi_product_eval(
+                    &chunk,
+                    d,
+                    early_window_size,
+                    &kernel_cache,
+                    &mut local_fast,
+                    &mut local_slow,
+                );
                 if local_fast > 0 {
                     FAST_PATH_COUNT.fetch_add(local_fast, Ordering::Relaxed);
                 }
@@ -225,7 +258,14 @@ impl EvalProductSV {
             let chunk = stream.chunk_at(chunk_idx, chunk_size);
             let mut local_fast: u64 = 0;
             let mut local_slow: u64 = 0;
-            let partial = multi_product_eval(&chunk, d, early_window_size, &kernel_cache, &mut local_fast, &mut local_slow);
+            let partial = multi_product_eval(
+                &chunk,
+                d,
+                early_window_size,
+                &kernel_cache,
+                &mut local_fast,
+                &mut local_slow,
+            );
             if local_fast > 0 {
                 FAST_PATH_COUNT.fetch_add(local_fast, Ordering::Relaxed);
             }
@@ -243,7 +283,12 @@ impl EvalProductSV {
     /// linear-time transition and final oracle check), as a single block -- this is the code
     /// that used to be split across `precomputation_phase` and `online_phase`. Shared by both
     /// `run` and `run_sequential`; the only difference between them is how `q` was built.
-    fn run_with_grid(&self, stream: &mut dyn PolynomialStream<Fr>, sumcheck_claim: Fr, mut q: Vec<Fr>) -> bool {
+    fn run_with_grid(
+        &self,
+        stream: &mut dyn PolynomialStream<Fr>,
+        sumcheck_claim: Fr,
+        mut q: Vec<Fr>,
+    ) -> bool {
         let num_vars = stream.num_vars();
         let d = stream.degree();
         let early_window_size = self.early_window_size;
@@ -304,7 +349,8 @@ impl EvalProductSV {
         let mut element_idx = 0;
         while let Some(chunk) = stream.next_chunk(chunk_size) {
             for k in 0..d {
-                let folded_scalar = fold_hypercube_chunk(&chunk[k], &verifier.challenges[0..early_window_size]);
+                let folded_scalar =
+                    fold_hypercube_chunk(&chunk[k], &verifier.challenges[0..early_window_size]);
                 final_prover_arrays[k][element_idx] = folded_scalar;
             }
             element_idx += 1;
@@ -331,7 +377,11 @@ impl EvalProductSV {
 
     /// NEW ! TO UNDERSTAND : sequential entry point (grid built without rayon). Behaviorally
     /// identical to `run` -- used only by `bench_run_seq_vs_parallel` in benchmark.rs.
-    pub fn run_sequential(&self, stream: &mut dyn PolynomialStream<Fr>, sumcheck_claim: Fr) -> bool {
+    pub fn run_sequential(
+        &self,
+        stream: &mut dyn PolynomialStream<Fr>,
+        sumcheck_claim: Fr,
+    ) -> bool {
         let q = self.build_grid_sequential(stream);
         self.run_with_grid(stream, sumcheck_claim, q)
     }
